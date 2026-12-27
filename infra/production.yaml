@@ -1,0 +1,33 @@
+services:
+  api:
+    environment:
+      TRUST_PROXY: "true"
+  proxy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports: ["80:80","443:443"]
+    environment:
+      DOMAIN: ${DOMAIN:?Set your domain}
+    volumes:
+      - ./infra/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddydata:/data
+      - caddyconfig:/config
+    depends_on: [web]
+  backup:
+    image: postgres:16-bookworm
+    restart: unless-stopped
+    environment:
+      PGHOST: db
+      PGUSER: ${POSTGRES_USER:-pulse}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?Set database password}
+      PGDATABASE: ${POSTGRES_DB:-pulse}
+    volumes:
+      - ./infra/backup.sh:/backup.sh:ro
+      - backups:/backups
+    entrypoint: ["/bin/sh","/backup.sh"]
+    depends_on:
+      db: {condition: service_healthy}
+volumes:
+  backups:
+  caddydata:
+  caddyconfig:

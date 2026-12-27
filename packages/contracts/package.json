@@ -1,0 +1,5 @@
+{
+  "name": "@pulse/contracts",
+  "private": true,
+  "types": "index.ts"
+}

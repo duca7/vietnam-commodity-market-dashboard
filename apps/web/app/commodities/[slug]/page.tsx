@@ -1,0 +1,6 @@
+import Link from 'next/link';import {notFound} from 'next/navigation';import type {History,Insights,Listing,Overview} from '@pulse/contracts';import {api,names,slugs,today} from '@/lib/market';import {Cards} from '@/components/cards';import {HistoryPanel} from '@/components/history';import {Regional} from '@/components/regional';import {Recent} from '@/components/panels';import {Trends} from '@/components/trends';
+export async function generateMetadata({params}:{params:Promise<{slug:string}>}){const {slug}=await params;return {title:names[slugs.find(s=>s===slug)??'gold']};}
+export default async function Detail({params}:{params:Promise<{slug:string}>}){const {slug}=await params;const valid=slugs.find(s=>s===slug);if(!valid)notFound();const query='?commodity='+valid;
+ const [overview,history,regional,insights]=await Promise.all([api<Overview[]>('market/overview'+query),api<History[]>('prices/history'+query),api<Listing[]>('prices/regional'+query),api<Insights>('market/insights'+query)]);
+ return <><div className="page-head"><Link className="eyebrow" href="/commodities">HÀNG HÓA / CHI TIẾT</Link><h1>{names[valid]}</h1></div><div className="detail-grid"><Cards items={overview}/><HistoryPanel fixed={valid} date={today()} initial={history}/></div><Regional fixed={valid} all={regional}/><Trends data={insights}/><Recent history={history}/></>;
+}

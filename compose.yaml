@@ -1,0 +1,53 @@
+name: market-pulse
+x-api-env: &api-env
+  DATABASE_URL: postgresql://${POSTGRES_USER:-pulse}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-pulse}
+  NONGSAN360_API_KEY: ${NONGSAN360_API_KEY:-}
+  DLPL_API_KEY: ${DLPL_API_KEY:-}
+  DLPL_USAGE_APPROVED: ${DLPL_USAGE_APPROVED:-false}
+  DLPL_SERIES_JSON: ${DLPL_SERIES_JSON:-[]}
+  DLPL_CRON: ${DLPL_CRON:-15 15 * * *}
+  SYNC_CRON: ${SYNC_CRON:-5 * * * *}
+  SYNC_ENABLED: ${SYNC_ENABLED:-true}
+  SYNC_ON_START: "true"
+  STALE_AFTER_HOURS: ${STALE_AFTER_HOURS:-26}
+  WEB_ORIGIN: ${WEB_ORIGIN:-http://localhost:3000}
+services:
+  db:
+    image: postgres:16-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-pulse}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-pulse}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL","pg_isready -U ${POSTGRES_USER:-pulse} -d ${POSTGRES_DB:-pulse}"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  migrate:
+    build: {context: ., target: api}
+    environment: *api-env
+    command: ["sh","-ec","pnpm db:migrate && pnpm db:seed"]
+    depends_on:
+      db: {condition: service_healthy}
+  api:
+    build: {context: ., target: api}
+    restart: unless-stopped
+    environment: *api-env
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD","node","-e","fetch('http://127.0.0.1:4000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 6
+  web:
+    build: {context: ., target: web}
+    restart: unless-stopped
+    environment:
+      API_INTERNAL_URL: http://api:4000
+    depends_on:
+      api: {condition: service_healthy}
+volumes:
+  pgdata:

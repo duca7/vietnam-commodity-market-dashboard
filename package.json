@@ -1,0 +1,26 @@
+{
+  "name": "market-pulse",
+  "private": true,
+  "packageManager": "pnpm@12.18.0",
+  "scripts": {
+    "dev": "concurrently -k \"pnpm --filter @pulse/api dev\" \"pnpm --filter @pulse/web dev\"",
+    "build": "pnpm db:generate && pnpm --filter @pulse/api build && pnpm --filter @pulse/web build",
+    "db:generate": "pnpm --filter @pulse/db generate",
+    "db:migrate": "pnpm --filter @pulse/db migrate",
+    "db:seed": "pnpm --filter @pulse/db seed",
+    "sync": "pnpm --filter @pulse/api sync",
+    "test": "pnpm --filter @pulse/api test",
+    "lint": "eslint apps packages",
+    "format": "prettier --write apps packages docs README.md",
+    "qualify:nongsan": "pnpm --filter @pulse/api qualify:nongsan",
+    "test:db": "pnpm --filter @pulse/api test:db"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.0",
+    "eslint": "^9.39.0",
+    "typescript-eslint": "^8.48.0",
+    "prettier": "^3.6.2",
+    "typescript": "~5.9.3",
+    "@types/node": "^24.0.0"
+  }
+}
