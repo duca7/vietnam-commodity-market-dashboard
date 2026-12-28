@@ -22,3 +22,20 @@ export interface ProviderStatus {slug:string;name:string;docsUrl:string;termsUrl
 export interface Insight {series:Series; low:number|null;high:number|null;trend7:number|null;trend30:number|null;dailyPercent:number|null; date:string|null; field:keyof PriceFields}
 export interface Insights {series:Insight[];best:Insight|null;increase:Insight|null;decrease:Insight|null}
 export interface Envelope<T> {data:T; meta?:{total:number;page:number;limit:number}}
+
+export type OutlookStatus = 'insufficient' | 'stale' | 'not_evaluated' | 'unvalidated' | 'up' | 'down' | 'unclear';
+export interface Outlook {
+  seriesId: number;
+  field: keyof PriceFields;
+  asOf: string;
+  baseDate: string | null;
+  targetDate: string | null;
+  status: OutlookStatus;
+  reason: string;
+  observedDays: number;
+  recentDays: number;
+  testPeriods: number;
+  modelMae: number | null;
+  baselineMae: number | null;
+  interval: { low: number; high: number } | null;
+}

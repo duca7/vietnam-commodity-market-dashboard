@@ -5,7 +5,8 @@ import {ApiPropertyOptional} from '@nestjs/swagger';
 import {Prisma,type PriceQuote} from '@pulse/db';
 import type {Availability,Change,Commodity,CommoditySlug,History,Insight,Insights,Listing,Overview,PriceFields,ProviderStatus,Quote,Series} from '@pulse/contracts';
 import {Db} from './db';
-import {Sync} from './sync';
+import {evaluateOutlook} from './outlook';
+import {Sync,publicCropCron} from './sync';
 import {blanks,day,marketDate} from './providers/common';
 
 export class Filters {
@@ -59,7 +60,7 @@ export function availability(quote:Quote|null,healthy:boolean,today=marketDate()
 const relations={provider:true,variant:{include:{commodity:true}},region:true} as const;
 type Joined=Prisma.PriceSeriesGetPayload<{include:typeof relations}>;
 function series(s:Joined):Series{
-  return {id:s.id,commodity:s.variant.commodity.slug as CommoditySlug,variety:s.variant.slug,variantName:s.variant.name,grade:s.variant.grade,region:s.region?.slug??null,regionName:s.region?.name??(s.geographicScope==='NATIONAL'?'Toàn quốc':'Chưa rõ địa bàn'),provider:s.provider.slug,providerName:s.provider.name,attribution:s.provider.attribution,publisher:s.publisher,unit:s.unit,quoteKind:s.quoteKind,marketType:s.marketType};
+  return {id:s.id,commodity:s.variant.commodity.slug as CommoditySlug,variety:s.variant.slug,variantName:s.variant.name,grade:s.variant.grade,region:s.region?.slug??null,regionName:s.region?.name??(s.geographicScope==='NATIONAL'?'Toàn quốc':'Chưa rõ địa bàn'),provider:s.provider.slug,providerName:s.provider.name,attribution:s.provider.slug==='bop'?s.provider.attribution+' · '+s.publisher:s.provider.attribution,publisher:s.publisher,unit:s.unit,quoteKind:s.quoteKind,marketType:s.marketType};
 }
 function paged<T>(data:T[],q:Filters){
   const page=q.page??1,limit=q.limit??50;
@@ -76,12 +77,18 @@ export class Market {
     return this.db.priceSeries.findMany({include:relations,where:{id:q.seriesId,variant:{slug:q.variety,grade:q.grade,commodity:{slug:q.commodity,isActive:true}},region:q.region?{slug:q.region}:undefined,provider:{slug:q.provider},marketType:q.marketType},orderBy:{id:'asc'}});
   }
   async latest(q:Filters,regionalOnly=false){
+    return paged(await this.listings(q, regionalOnly), q);
+  }
+  private async listings(q:Filters, regionalOnly=false, preferReported=false){
     const {start,end}=range(q);const rows=(await this.series(q)).filter(s=>!regionalOnly||s.geographicScope==='REGION');
     const listings=await Promise.all(rows.map(async s=>{
       const dates={lte:new Date(end),gte:q.startDate?new Date(start):undefined};
       const base={seriesId:s.id,marketDate:dates};
       const orderBy:Prisma.PriceQuoteOrderByWithRelationInput[]=[{marketDate:'desc'},{observedAt:{sort:'desc',nulls:'last'}},{id:'desc'}];
-      const latest=(await this.db.priceQuote.findFirst({where:{...base,recordKind:'OBSERVATION'},orderBy}))??await this.db.priceQuote.findFirst({where:base,orderBy});
+      const direct = preferReported ? await this.db.priceQuote.findFirst({
+        where:{...base,quality:'REPORTED',recordKind:'OBSERVATION',[mainField(series(s))]:{not:null}},orderBy
+      }) : null;
+      const latest=direct??(await this.db.priceQuote.findFirst({where:{...base,recordKind:'OBSERVATION'},orderBy}))??await this.db.priceQuote.findFirst({where:base,orderBy});
       const view=series(s);
       const quote=latest?pack(latest):null;
       const [prior,recent,log]=await Promise.all([
@@ -104,7 +111,7 @@ export class Market {
       }
       return dir*(a.quote?.date??'').localeCompare(b.quote?.date??'') || a.id-b.id;
     });
-    return paged(listings,q);
+    return listings;
   }
   async history(q:Filters){
     const {start,end}=range(q);
@@ -122,8 +129,29 @@ export class Market {
     return {data,meta:selected.meta};
   }
   async overview(q:Filters):Promise<Overview[]>{
-    const [commodities,all]=await Promise.all([this.commodities(),this.latest({...q,page:1,limit:100})]);
-    return commodities.filter(c=>!q.commodity||c.slug===q.commodity).map(commodity=>({commodity,listing:all.data.filter(s=>s.commodity===commodity.slug).sort((a,b)=>a.id-b.id)[0]??null}));
+    const [commodities, listings] = await Promise.all([this.commodities(), this.listings(q,false,true)]);
+    const days = await this.db.priceQuote.groupBy({
+      by:['seriesId','marketDate'], where:{seriesId:{in:listings.map(s=>s.id)},quality:'REPORTED',marketDate:{lte:new Date(q.endDate??marketDate())}},
+    });
+    const coverage = new Map<number,number>();
+    for(const row of days) coverage.set(row.seriesId,(coverage.get(row.seriesId)??0)+1);
+    const direct = (s:Listing) => Number(s.quote?.kind==='OBSERVATION' && s.quote.quality==='REPORTED' && s.quote[mainField(s)]!==null);
+    listings.sort((a,b)=>direct(b)-direct(a) || (b.quote?.date??'').localeCompare(a.quote?.date??'') ||
+      (coverage.get(b.id)??0)-(coverage.get(a.id)??0) || a.id-b.id);
+    return commodities.filter(c=>!q.commodity||c.slug===q.commodity).map(commodity=>({
+      commodity,listing:listings.find(s=>s.commodity===commodity.slug)??null
+    }));
+  }
+  async outlook(seriesId:number){
+    const [row] = await this.series({seriesId});
+    if(!row) throw new NotFoundException('Không tìm thấy chuỗi giá.');
+    const view=series(row),field=mainField(view),asOf=marketDate();
+    const quotes=await this.db.priceQuote.findMany({where:{seriesId,quality:'REPORTED',
+      marketDate:{lte:new Date(asOf)},[field]:{not:null}},orderBy:{id:'asc'}});
+    const points=daily(quotes.map(pack)).map(p=>({date:p.date,value:p[field]!}));
+    const pilot=view.provider==='igold' && view.commodity==='gold' && view.variety==='sjc-1l' &&
+      view.region==='ho-chi-minh' && field==='sellPrice';
+    return evaluateOutlook(seriesId,field,points,asOf,pilot);
   }
   async insights(q:Filters):Promise<Insights>{
     const {start,end}=range(q);const [hist,overview]=await Promise.all([this.history({...q,startDate:[start,offsetDay(end,-29)].sort()[0],endDate:end,interval:'day'}),this.overview(q)]);
@@ -142,7 +170,8 @@ export class Market {
     return Promise.all(providers.map(async p=>{
       const [last,success]=await Promise.all([this.db.dataSyncLog.findFirst({where:{providerId:p.id},orderBy:{startedAt:'desc'}}),this.db.dataSyncLog.findFirst({where:{providerId:p.id,status:'SUCCESS'},orderBy:{completedAt:'desc'}})]);
       const adapters=this.sync.providers.filter(a=>a.slug===p.slug),enabled=p.isActive && adapters.some(a=>a.enabled);
-      return {slug:p.slug,name:p.name,docsUrl:p.docsUrl,termsUrl:p.termsUrl,attribution:p.attribution,enabled,schedule:p.slug==='igold'?(process.env.SYNC_CRON??'5 * * * *'):p.slug==='dlpl'?(process.env.DLPL_CRON??'15 15 * * *'):null,detail:(adapters.find(a=>a.enabled)??adapters[0]).detail,lastSuccess:success?.completedAt?.toISOString()??null,lastRun:last?.startedAt.toISOString()??null,status:last?.status??'PENDING',errorCode:last?.errorCode??null};
+      const schedules:Record<string,string>={igold:process.env.SYNC_CRON??'5 * * * *',dlpl:process.env.DLPL_CRON??'15 15 * * *',nongsan360:process.env.DLPL_CRON??'15 15 * * *',bop:publicCropCron,agromarket:publicCropCron};
+      return {slug:p.slug,name:p.name,docsUrl:p.docsUrl,termsUrl:p.termsUrl,attribution:p.attribution,enabled,schedule:schedules[p.slug]??null,detail:(adapters.find(a=>a.enabled)??adapters[0])?.detail??'Chưa cấu hình nguồn',lastSuccess:success?.completedAt?.toISOString()??null,lastRun:last?.startedAt.toISOString()??null,status:last?.status??'PENDING',errorCode:last?.errorCode??null};
     }));
   }
 }

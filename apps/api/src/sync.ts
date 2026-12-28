@@ -2,22 +2,32 @@ import {Injectable, Logger, OnApplicationBootstrap} from '@nestjs/common';
 import {Cron} from '@nestjs/schedule';
 import {Prisma} from '@pulse/db';
 import {Db} from './db';
+import {BopProvider} from './providers/bop';
+import {AgroMarketProvider} from './providers/agromarket';
 import {GoldPriceProvider} from './providers/gold';
-import {CoffeePriceProvider,PepperPriceProvider,DurianPriceProvider,NongsanProvider} from './providers/agriculture';
+import {CoffeePriceProvider,PepperPriceProvider} from './providers/agriculture';
+import {NongsanProvider} from './providers/nongsan';
 import {blanks,validateRecord,type PriceProvider,type Feed} from './providers/common';
+
+export const publicCropCron = process.env.PUBLIC_CROP_CRON || '30 15 * * *';
 
 @Injectable()
 export class Sync implements OnApplicationBootstrap {
-  readonly providers:PriceProvider[]=[new GoldPriceProvider(),new CoffeePriceProvider(),new PepperPriceProvider(),new DurianPriceProvider(),new NongsanProvider('coffee'),new NongsanProvider('pepper')];
+  readonly providers:PriceProvider[]=[new GoldPriceProvider(),new BopProvider('coffee'),new BopProvider('pepper'),new AgroMarketProvider(),new CoffeePriceProvider(),new PepperPriceProvider(),new NongsanProvider('durian'),new NongsanProvider('coffee'),new NongsanProvider('pepper')];
   private readonly logger=new Logger(Sync.name);
   constructor(private readonly db:Db){}
   async onApplicationBootstrap(){
     if(process.env.SYNC_ON_START==='true' && process.env.SYNC_ENABLED!=='false'){
-      void this.run('igold').catch(()=>this.logger.error('STARTUP_SYNC_FAILED'));
+      void Promise.all([this.run('igold'), this.syncPublicCrops()]).catch(()=>this.logger.error('STARTUP_SYNC_FAILED'));
     }
   }
+  private async syncPublicCrops(){
+    await Promise.all([this.run('bop'), this.run('agromarket')]);
+  }
+  @Cron(publicCropCron,{timeZone:'Asia/Ho_Chi_Minh',waitForCompletion:true})
+  async scheduledPublicCrops(){if(process.env.SYNC_ENABLED!=='false') await this.syncPublicCrops();}
   @Cron(process.env.DLPL_CRON || '15 15 * * *',{timeZone:'Asia/Ho_Chi_Minh',waitForCompletion:true})
-  async scheduledAgriculture(){if(process.env.SYNC_ENABLED!=='false') await this.run('dlpl');}
+  async scheduledAgriculture(){if(process.env.SYNC_ENABLED!=='false') await Promise.all([this.run('dlpl'), this.run('nongsan360')]);}
   @Cron(process.env.SYNC_CRON || '5 * * * *',{timeZone:'Asia/Ho_Chi_Minh',waitForCompletion:true})
   async scheduled(){if(process.env.SYNC_ENABLED!=='false') await this.run('igold');}
   async run(slug?:string){

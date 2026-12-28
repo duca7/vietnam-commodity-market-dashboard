@@ -1,6 +1,6 @@
 # Market Pulse
 
-Dashboard tiếng Việt cho giá cà phê, hồ tiêu, sầu riêng và vàng. Next.js App Router hiển thị dữ liệu từ NestJS và PostgreSQL. Giá quan sát được, điểm lịch sử cuối ngày và thời điểm đồng bộ có trường riêng. Vàng miếng SJC 1 lượng TP.HCM có adapter iGold hoạt động. Ba mặt hàng nông sản hiển thị tình trạng nguồn cho đến khi có dữ liệu đủ điều kiện.
+Dashboard tiếng Việt cho giá cà phê, hồ tiêu, sầu riêng và vàng. Next.js App Router hiển thị dữ liệu từ NestJS và PostgreSQL. Giá quan sát được, điểm lịch sử cuối ngày và thời điểm đồng bộ có trường riêng. Vàng miếng SJC 1 lượng TP.HCM có adapter iGold hoạt động. BOP Data cung cấp giá thu mua cà phê Robusta và hồ tiêu theo tỉnh. Cổng Thông tin thị trường nông sản cung cấp giá thương lái thu mua sầu riêng Ri6 tại Đồng Tháp. Ba mặt hàng này dùng API công khai, không cần key.
 
 ## Chạy bằng Docker
 
@@ -12,7 +12,7 @@ docker compose up -d --build
 docker compose logs -f api
 ```
 
-Mở [dashboard](http://localhost:3000), [Swagger](http://localhost:4000/api/docs) hoặc [health check](http://localhost:4000/api/health). Compose chờ PostgreSQL sẵn sàng, chạy migration và seed trước khi khởi động API. Lần đồng bộ iGold đầu tiên chạy nền khi API khởi động. Trong lúc chờ, giao diện hiển thị trạng thái chưa có giá. Volume `pgdata` giữ lịch sử sau khi khởi động lại.
+Mở [dashboard](http://localhost:3000), [Swagger](http://localhost:4000/api/docs) hoặc [health check](http://localhost:4000/api/health). Compose chờ PostgreSQL sẵn sàng, chạy migration và seed trước khi khởi động API. Lần đồng bộ iGold và hai nguồn nông sản công khai đầu tiên chạy nền khi API khởi động. Trong lúc chờ, giao diện hiển thị trạng thái chưa có giá. Volume `pgdata` giữ lịch sử sau khi khởi động lại.
 
 ```sh
 docker compose exec api node apps/api/dist/cli.js
@@ -55,7 +55,7 @@ curl 'http://localhost:4000/api/prices/history?commodity=gold&interval=day'
 curl 'http://localhost:4000/api/providers/status'
 ```
 
-Lịch mặc định cho iGold là phút thứ 05 mỗi giờ. DLPL có lịch riêng mỗi ngày. API vẫn truy xuất được bản ghi cũ khi provider gián đoạn. Trang nguồn công khai thời điểm thành công gần nhất. Mock chỉ tồn tại trong fixture của bộ test, chạy ở schema kiểm thử riêng.
+Lịch mặc định cho iGold là phút thứ 05 mỗi giờ. Hai nguồn nông sản công khai đồng bộ lúc 15:30 giờ Việt Nam mỗi ngày (PUBLIC_CROP_CRON). DLPL có lịch riêng mỗi ngày. API vẫn truy xuất được bản ghi cũ khi provider gián đoạn. Trang nguồn công khai thời điểm thành công gần nhất. Mock chỉ tồn tại trong fixture của bộ test, chạy ở schema kiểm thử riêng.
 
 ## Kiểm tra
 

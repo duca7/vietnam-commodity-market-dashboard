@@ -9,3 +9,17 @@
 @media(max-width:800px){.mast-inner{gap:18px}.mast nav{gap:14px}.mast-tools{gap:7px}.timezone{display:none}.cards{grid-template-columns:repeat(2,minmax(0,1fr))}.hero-copy{max-width:100%}.dashboard-grid,.detail-grid{grid-template-columns:1fr}.source-cards,.movers{grid-template-columns:1fr}.source-list{margin:0 0 12px}.detail-grid .cards{max-width:100%}.hero{min-height:185px}.hero h1{letter-spacing:-1.7px}}
 @media(max-width:620px){.mast-inner{height:59px}.wordmark{font-size:21px}.mast nav{display:none;position:absolute;z-index:10;top:59px;left:0;right:0;background:var(--panel);border-bottom:1px solid var(--line);padding:7px 18px}.mast nav.open{display:grid;grid-template-columns:1fr 1fr}.mast nav a{padding:10px}.menu{display:inline-flex}.shell{padding-top:14px}.hero-copy{padding:21px}.hero h1 span{display:block}.hero-facts{font-size:10px;gap:9px}.hero p{font-size:13px}.cards{grid-template-columns:1fr}.section-title{margin-top:22px}.section-title h2,h2{font-size:20px}.quote-card{display:grid;grid-template-columns:1fr auto;padding:14px 16px 0}.card-top{grid-column:1/-1}.quote-card h3{margin:8px 0 1px}.bigprice{grid-column:2;grid-row:2/4;align-self:center;padding:0;margin:0}.descriptor{grid-column:1}.card-move,.card-foot{grid-column:1/-1}.quote-card .card-foot{margin-top:0}.plot{height:200px}.recent{gap:8px}.recent strong{font-size:12px}.footer{align-items:flex-start;flex-direction:column}.movers{gap:8px}.toolbar>*{max-width:100%}.filters label{max-width:100%}.plot-head{gap:10px}.periods{flex-wrap:wrap}.text-link{font-size:11px}.custom-range{align-items:flex-end}.custom-range label{display:flex;flex-direction:column;gap:3px}.table-scroll td{white-space:nowrap}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;animation-duration:0s!important;transition-duration:0s!important}}
+
+.quote-date,.outlook-summary small,.outlook-summary p,.outlook-analysis p{color:var(--muted)}
+.quote-date{font-size:11px;margin-top:4px}
+.outlook-summary{grid-column:1/-1;border-top:1px solid var(--line);padding:10px 0}
+.outlook-summary small{display:block;font-size:11px}
+.outlook-summary strong{display:flex;align-items:center;gap:5px;margin:3px 0;font-size:14px}
+.outlook-summary p,.outlook-analysis p{font-size:12px;line-height:1.5;margin:3px 0}
+.outlook-analysis{margin-top:14px;border-top:1px solid var(--line);padding-top:12px}
+.outlook-analysis summary{cursor:pointer;font-size:13px;color:var(--mint)}
+.outlook-analysis details[open] summary{margin-bottom:8px}
+.series-picker{border:0;padding:0}
+.series-picker legend{font-size:13px;font-weight:600;margin-bottom:6px}
+.series-picker select{max-width:100%}
+@media(max-width:620px){.quote-date{grid-column:1/-1}.outlook-summary{padding:8px 0}.bigprice{white-space:nowrap}}
