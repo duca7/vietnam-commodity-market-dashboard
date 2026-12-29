@@ -51,6 +51,27 @@ test('migration, seed, concurrent sync, corrections, isolated providers and roll
     assert.equal((await db.dataSyncLog.findFirstOrThrow({orderBy:{id:'desc'}})).rejected,1);
     await assert.rejects(db.priceQuote.update({where:{id:corrected.id},data:{price:-1}}));
     assert.equal((await market.history({commodity:'gold',startDate:'2026-12-20',endDate:'2026-12-27'})).data[0].points.length,1);
+    // Compare series with identical prices on different dates, then with equal dates and different coverage.
+    const observation={...feed.records[0],key:'later',date:'2026-12-25',quality:'REPORTED' as const};
+    feed.records=[observation];
+    assert.equal((await sync.run())[0].status,'SUCCESS');
+    const latestProvider=async()=> (await market.overview({commodity:'gold',endDate:'2026-12-28'}))[0].listing?.provider;
+    assert.equal(await latestProvider(),'dlpl');
+    sync.providers.splice(0,1,adapter);
+    await sync.run();
+    assert.equal(await latestProvider(),'igold');
+    feed.records=[{...observation,key:'estimated',date:'2026-12-26',quality:'ESTIMATED'}];
+    await sync.run();
+    const overview=(await market.overview({commodity:'gold',endDate:'2026-12-28'}))[0].listing!;
+    assert.equal(overview.quote?.date,'2026-12-25');
+    const outlook=await market.outlook(overview.id);
+    assert.equal(outlook.observedDays,2);
+    assert.equal(outlook.baseDate,'2026-12-25');
+    assert.equal(outlook.interval,null);
+    sync.providers.splice(0,1,{...adapter,slug:'dlpl'});
+    feed.records=[{...observation,key:'earlier',date:'2026-12-23'}];
+    await sync.run();
+    assert.equal(await latestProvider(),'dlpl');
   }finally{
     await db.$disconnect();
     await admin.$executeRawUnsafe('DROP SCHEMA "'+schema+'" CASCADE');

@@ -1,4 +1,51 @@
-import type {ProviderStatus} from '@pulse/contracts';import {api,timeLabel} from '@/lib/market';import {ArrowUpRight,Database} from 'lucide-react';
-export const metadata={title:'Nguồn dữ liệu'};
-const methods:Record<string,string>={igold:'Đọc giá mua và bán vàng miếng SJC 1 lượng tại TP.HCM. Lịch sử ngày được lưu riêng với từng lần công bố.',dlpl:'API theo mặt hàng, địa bàn và ngày. Phạm vi lưu lịch sử và hiển thị phụ thuộc điều khoản gói sử dụng.',nongsan360:'API giá hiện tại và lịch sử theo tỉnh, giống và loại thị trường. Độ phủ và độ tin cậy cần đối chiếu cho từng chuỗi.'};
-export default async function Sources(){const items=await api<ProviderStatus[]>('providers/status');return <><div className="page-head"><div className="eyebrow">MARKET PULSE / DỮ LIỆU</div><h1>Nguồn và phương pháp</h1><p>Xuất xứ, lịch đồng bộ và cách đọc một báo giá.</p></div><div className="source-cards">{items.map(s=><article className="panel" key={s.slug}><Database size={22}/><h2>{s.name}</h2><p>{methods[s.slug]}</p><div className="status-line"><span className={'dot '+(s.status==='SUCCESS'?'current':'')}/>{s.enabled?s.status==='SUCCESS'?'Đã đồng bộ':s.status==='FAILED'?'Đồng bộ gián đoạn':'Đang chờ đồng bộ':'Chờ xác minh'}</div><p>{s.detail}</p>{s.schedule&&<small>Cron (GMT+7) · <code>{s.schedule}</code></small>}<small>Lần thành công gần nhất · {timeLabel(s.lastSuccess)}</small><div className="links"><a href={s.docsUrl}>Tài liệu <ArrowUpRight size={13}/></a><a href={s.termsUrl}>Điều khoản <ArrowUpRight size={13}/></a></div></article>)}</div><section className="panel methodology"><h2>Cách đọc dữ liệu</h2><p><b>Ngày giá</b> là ngày thị trường theo múi giờ Việt Nam. Nguồn có thể tiếp tục trả một giá cũ sau nhiều lần hệ thống đồng bộ thành công.</p><p><b>Giá hôm nay</b> yêu cầu báo giá quan sát được của ngày hiện tại và một lần đồng bộ gần nhất thành công. Giá gần nhất, điểm lịch sử, giá ước tính và giá tham chiếu có nhãn riêng.</p><p><b>Biến động</b> dùng ngày trước gần nhất có dữ liệu cùng nguồn, địa bàn, giống, hạng, thị trường, đơn vị và chiều giá. Khoảng trống trên biểu đồ là ngày thiếu quan sát.</p><p><b>Lịch thu thập</b> được cấu hình riêng theo nguồn và múi giờ Việt Nam. Tần suất thu thập độc lập với lịch công bố của từng nguồn.</p></section></>;}
+import type { ProviderStatus } from '@pulse/contracts';
+import { api, timeLabel } from '@/lib/market';
+import { ArrowUpRight, Database } from 'lucide-react';
+import { Motion } from '@/components/motion';
+import { PageHeading } from '@/components/page-heading';
+
+export const metadata = { title: 'Nguồn dữ liệu' };
+
+function SourceCard({ source }: { source: ProviderStatus }) {
+  const state = !source.enabled ? 'unavailable' : source.status === 'SUCCESS' ? 'current' :
+    source.status === 'FAILED' ? 'failed' : 'unavailable';
+  const label = !source.enabled ? 'Chờ xác minh' : state === 'current' ? 'Đã đồng bộ' :
+    state === 'failed' ? 'Đồng bộ gián đoạn' : 'Đang chờ đồng bộ';
+
+  return <article className="panel source-card" data-enter>
+    <div className="source-card-top"><span className="source-icon"><Database size={19} aria-hidden="true"/></span>
+      <span className="status-line"><span className={'dot ' + state}/>{label}</span>
+    </div>
+    <h2>{source.name}</h2>
+    <p>{source.detail}</p>
+    <dl>
+      <div><dt>Đồng bộ thành công gần nhất</dt><dd>{timeLabel(source.lastSuccess)}</dd></div>
+      {source.schedule && <div><dt>Lịch đồng bộ (GMT+7)</dt><dd><code>{source.schedule}</code></dd></div>}
+    </dl>
+    <div className="links">
+      <a href={source.docsUrl}>Tài liệu <ArrowUpRight size={14}/></a>
+      <a href={source.termsUrl}>Điều khoản <ArrowUpRight size={14}/></a>
+    </div>
+  </article>;
+}
+
+export default async function Sources() {
+  const items = await api<ProviderStatus[]>('providers/status');
+  return <>
+    <Motion mode="intro" className="market-section">
+      <PageHeading title="Nguồn và phương pháp"/>
+      <div className="source-cards">{items.map(source => <SourceCard key={source.slug} source={source}/>)}</div>
+    </Motion>
+    <Motion mode="reveal" className="market-section">
+      <section className="panel methodology">
+        <h2>Cách đọc dữ liệu</h2>
+        <dl>
+          <div><dt>Ngày giá</dt><dd>Ngày của báo giá, tính theo giờ Việt Nam. Một lần đồng bộ thành công có thể vẫn trả về giá của ngày trước.</dd></div>
+          <div><dt>Giá hôm nay</dt><dd>Báo giá quan sát của ngày hiện tại sau lần đồng bộ thành công. Giá gần nhất, giá lịch sử, ước tính và tham chiếu có nhãn riêng.</dd></div>
+          <div><dt>Biến động</dt><dd>So với ngày có giá trước đó của cùng chuỗi. Khoảng trống trên biểu đồ là ngày chưa có quan sát.</dd></div>
+          <div><dt>Lịch thu thập</dt><dd>Giờ hệ thống kiểm tra nguồn. Nhà cung cấp có thể công bố giá theo lịch khác.</dd></div>
+        </dl>
+      </section>
+    </Motion>
+  </>;
+}

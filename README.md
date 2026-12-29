@@ -68,4 +68,4 @@ pnpm build
 
 `test:db` cần quyền tạo schema trên PostgreSQL local đã cấu hình. Test tự tạo schema tên ngẫu nhiên, migrate, seed, chạy đồng bộ đồng thời, kiểm tra trùng lặp, bản sửa và rollback, rồi dọn schema đó. Bộ test đơn vị kiểm tra ngày Việt Nam, khoảng trống lịch sử, báo giá thiếu một chiều và dữ liệu cũ.
 
-Ngưỡng ra mắt công khai là có giá thật của vàng và ít nhất một loại nông sản có quyền hiển thị. Dashboard hiện dùng tiếng Việt. Three.js chỉ tải ở hero desktop khi người dùng cho phép chuyển động.
+Ngưỡng ra mắt công khai là có giá thật của vàng và ít nhất một loại nông sản có quyền hiển thị. Dashboard hiện dùng tiếng Việt. Ảnh trang chủ chỉ tải trên màn hình rộng. Chuyển động tôn trọng tùy chọn giảm chuyển động của thiết bị.
